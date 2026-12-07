@@ -385,6 +385,36 @@ try {
     await page.waitForSelector('#library', { state: 'visible', timeout: 3000 });
     await page.goto(BASE + '#nowhere');
     await page.waitForSelector('#library', { state: 'visible', timeout: 3000 });
+
+    // going back lands where the screen was scrolled (browser Back, and a screen's own back link); forward starts at the top.
+    // Taps go through el.click() so Playwright doesn't scroll the link into view first.
+    if (name === 'phone') {
+      const y = () => page.evaluate(() => Math.round(scrollY));
+      const tap = sel => page.$eval(sel, e => e.click());
+      const settle = () => page.waitForTimeout(300);
+      await page.goto(BASE + '?test&seed=3');
+      await page.evaluate(() => scrollTo(0, 200)); await settle();
+      assert.equal(await y(), 200, 'phone: library scrolls');
+      await tap('a.card[href="#theatre"]'); await settle();
+      assert.ok(await page.isVisible('#theatre') && await y() === 0, 'phone: Free run opens the theatre at the top');
+      await page.goBack(); await settle();
+      assert.ok(await page.isVisible('#library'), 'phone: Back shows the library');
+      assert.equal(await y(), 200, 'phone: browser Back keeps the library where it was');
+      await page.goForward(); await settle();
+      assert.ok(await page.isVisible('#theatre'), 'phone: Forward shows the theatre again');
+      await tap('#theatre a.back'); await settle();
+      assert.ok(await page.isVisible('#library'), 'phone: the theatre Library link shows the library');
+      assert.equal(await y(), 200, 'phone: the theatre Library link keeps the library where it was');
+      await page.goto(BASE + '?test&seed=3&case=electiveGA#preop');
+      await page.waitForSelector('#preop', { state: 'visible', timeout: 3000 });
+      await page.evaluate(() => scrollTo(0, 400)); await settle();
+      assert.equal(await y(), 400, 'phone: pre-op scrolls');
+      await tap('#preop-begin'); await settle();
+      assert.ok(await page.isVisible('#theatre') && await y() === 0, 'phone: Begin opens the theatre at the top');
+      await page.goBack(); await settle();
+      assert.ok(await page.isVisible('#preop'), 'phone: Back shows the pre-op');
+      assert.equal(await y(), 400, 'phone: browser Back keeps the pre-op where it was');
+    }
     await page.close();
   }
   assert.deepEqual(errors, [], 'console errors');
