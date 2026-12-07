@@ -338,12 +338,32 @@ function renderPreop() {
   return true;
 }
 
+// Each screen's scroll position, so going back (browser Back, or a screen's own back link to a shallower screen) lands
+// where the trainee was; a screen opened forward starts at the top. The screens are one page that only changes its
+// hash, so the browser's own restore can't work (it scrolls before the screen is shown): this router owns the scroll
+// between screens. A history entry it has seen carries { ot: 1 } in history.state, so a return visit (Back, Forward)
+// is told apart from a fresh link (both fire popstate). On leaving the page (the Elective GA card is a new page) the
+// entry goes back to the browser's restore, so Back from that page still finds the library where it was.
+const scrollAt = new Map();
+const DEPTH = { library: 0, preop: 1, theatre: 2 };
+let shown = null;
+const ownScroll = on => { if ('scrollRestoration' in history) history.scrollRestoration = on ? 'manual' : 'auto'; };
+addEventListener('pagehide', () => ownScroll(false));
+addEventListener('pageshow', () => ownScroll(true));
+
 // screens by hash
 function route() {
   const id = location.hash.slice(1);
   let screen = id === 'theatre' ? 'theatre' : id === 'preop' ? 'preop' : 'library';
   if (screen === 'preop' && !renderPreop()) screen = 'library';
+  const back = !!history.state?.ot;
+  if (!back) history.replaceState({ ...history.state, ot: 1 }, '');
+  const from = shown;
+  if (from && from !== screen) scrollAt.set(from, scrollY);
+  shown = screen;
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== screen;
+  // first screen of the page: leave it to the browser (an address with #preop or #theatre opens at that screen)
+  if (from && from !== screen) scrollTo(0, (back || DEPTH[screen] < DEPTH[from]) ? scrollAt.get(screen) || 0 : 0);
   if (screen === 'theatre') { loop.start(); requestAnimationFrame(() => { refill(); nums.update(sim.state, performance.now(), true); panels(true); }); }
   else loop.stop();
 }

@@ -85,6 +85,11 @@ Model:
 UI and browser tests:
 - Keep the query and change only the hash when moving between screens (pre-op "Begin"): a query change reloads the
   page and builds a different patient, and drops `?test`.
+- `route()` in `main.js` owns the scroll between screens (`history.scrollRestoration = 'manual'` while on the page):
+  a screen opened forward starts at the top; Back, Forward and a back link to a shallower screen (library < pre-op <
+  theatre) return to the saved position. Seen entries carry `{ ot: 1 }` in `history.state` (a link click also fires
+  popstate, so popstate can't tell them apart). In a test, tap with `el.click()`: Playwright's `click()` scrolls the
+  link into view first and moves the position being saved.
 - A `<details>` `toggle` event fires after the click: wait for its effect (e.g. the localStorage value), don't read it
   at once (flaked on a loaded CI runner).
 - Controls on a hidden tab panel can't be clicked: reselect the tab before using them in a test.
